@@ -1,0 +1,214 @@
+---
+title: "Cleaning Up OpenAlex Files"
+author: "Alexander Harriman"
+date: "2026-12-08"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+This file cleans up exports from the OpenAlex website to populate the Peer Institution pages of the publishing dashboard.
+
+
+The UT Peer Institution List is maintained by IRSA, and was last updated in October 2026. https://irsa.utk.edu/resources/peer-institutions/
+
+Those institutions (excluding SEC non-peers) are the following:
+
+* Clemson University - https://ror.org/037s24f05
+* Iowa State - https://ror.org/04rswrd78
+* University of Colorado Boulder - https://ror.org/02ttsq026
+* Virginia Polytechnic Institute (Virginia Tech) - https://ror.org/02smfhw86
+* Pennsylvania State University - https://ror.org/04p491231
+* Purdue University, West Lafayette - https://ror.org/02dqehb95
+* University of Illinois, Urbana-Champaign - https://ror.org/047426m28
+* University of Wisconsin-Madison - https://ror.org/01y2jtd41
+* University of Minnesota Twin Cities - https://ror.org/017zqws13
+* Florida State University - https://ror.org/05g3dte14
+* Indiana University - https://ror.org/01kg8sb98
+* North Carolina State University - https://ror.org/04tj63d06
+* Auburn University - https://ror.org/02v80fc35
+* University of Missouri - https://ror.org/02ymw8z06
+* University of South Carolina - https://ror.org/02b6qw903
+* University of Georgia - https://ror.org/02bjhwk41
+
+
+```{r, warning = FALSE}
+library(dplyr)
+library(readr)
+library(RSQLite)
+library(readxl)
+library(writexl)
+```
+
+
+# Connect to the SEC and Peer Institution Publication Database
+
+The full file path will need to go in the quotes below. The easiest method to do this is by going into your files, right-clicking on the folder, and selecting "Copy Address as Text" or "Copy as Path" (phrasing may differ on Mac). R requires a double backslash between each portion of the path.
+
+If you do not have a local copy of the database, it can be found in the APCS SharePoint, under the Publishing folder.
+
+
+```{r}
+newCon <- dbConnect(SQLite(), "C:\\Users\\aharrima\\OneDrive - University of Tennessee\\Documents\\SEC_and_Peer_Publications_New.db") #Either one forward slash or two backslashes needed to separate a portion.
+```
+
+
+
+# Load in OpenAlex Publication Files from Excel
+
+Publication Gathering Details:
+
+2014-2025: Gathered as one bulk download on December 9, 2026 or December 10, 2026 using OpenAlex's advanced search feature. Criteria:
+
+* Exact Institution is the name(s) listed above
+* Year is between 2014 and 2025
+* Retracted is false
+* Type is everything EXCEPT dataset, software, study-registration
+
+
+If refreshing from scratch, these institutions take anywhere from 10-45 minutes to load at a cost of 4-15 cents of daily value. All of them can not be refreshed in the same day for the $1 offered with a free account and API key, but most standard edits and additions can be, including adding a new year of works to each institution. 
+
+Only 10 cents are allotted to users without a free account and API key, so with this access, it may take longer to gather all needed publications.
+
+
+```{r, warning = FALSE}
+setwd('C:\\Users\\aharrima\\OneDrive - University of Tennessee\\Documents\\Peer Institution Publication Data') #Set this to the data's location on your local computer! Either one forward slash or two backslashes needed to separate a portion.
+
+# Note: loading these files from Excel can take a long time
+pennstate20142025 <- read_excel('Penn State OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'Penn State University')
+purdue20142025 <- read_excel('Purdue OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'Purdue University')
+illinois20142025 <- read_excel('Illinois OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'University of Illinois')
+wisconsin20142025 <- read_excel('Wisconsin OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'University of Wisconsin')
+minnesota20142025 <- read_excel('Minnesota OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'University of Minnesota')
+floridastate20142025 <- read_excel('Florida State OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'Florida State University')
+indiana20142025 <- read_excel('Indiana OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'University of Indiana')
+ncstate20142025 <- read_excel('NC State OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'North Carolina State University')
+georgia20142025 <- read_excel('Georgia OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'University of Georgia')
+auburn20142025 <- read_excel('Auburn OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'Auburn University')
+clemson20142025 <- read_excel('Clemson OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'Clemson University')
+missouri20142025 <- read_excel('Missouri OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'University of Missouri')
+southcarolina20142025 <- read_excel('South Carolina OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'University of South Carolina')
+virginiatech20142025 <- read_excel('Virginia Tech OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'Virginia Tech')
+colorado20142025 <- read_excel('Colorado OpenAlex 2014-2025.xlsx') |>
+  mutate(Affiliation = 'University of Colorado - Boulder')
+
+
+allPubs <- rbind(pennstate20142025, purdue20142025, illinois20142025, wisconsin20142025, minnesota20142025, floridastate20142025, indiana20142025, ncstate20142025, georgia20142025, auburn20142025, clemson20142025, missouri20142025, southcarolina20142025, virginiatech20142025, colorado20142025)
+```
+
+
+```{r}
+rm(pennstate20142025, purdue20142025, illinois20142025, wisconsin20142025, minnesota20142025, floridastate20142025, indiana20142025, ncstate20142025, georgia20142025, auburn20142025, clemson20142025, missouri20142025, southcarolina20142025, virginiatech20142025, colorado20142025)
+```
+
+
+## Save or Load the Raw Publication Files to the Database
+
+Use this to save any raw publication file made above, or load in from the database instead of from Excel.
+
+```{r}
+#dbWriteTable(newCon, 'openalex_pubs_peerinstitutions_raw', allPubs, overwrite = TRUE, row.names = FALSE)
+
+allPubs <- dbGetQuery(newCon,
+                      'SELECT *
+                      FROM openalex_pubs_peerinstitutions_raw')
+```
+
+
+# Select Only Relevant Columns
+
+
+This will cut down on the memory needed to work with the publications. If new columns are added to the final PowerBI report, they will need to be included here. They can also be deleted here to further cut down on space if no longer necessary.
+
+```{r}
+smallPubs <- allPubs |>
+  select(Title, Year, `Citation count`, `Open access`, Domain, Field, Subfield, Topic, `Has repository fulltext`, `OA source`, Source, `Corresponding institution`, `Open Access status`, FWCI, `Reference count`, `Best OA source DOAJ`, `Citation percentile by subfield`, `Estimated APC paid`, Type, Affiliation)
+
+
+rm(allPubs)
+
+head(smallPubs, n = 50)
+```
+
+
+
+
+# Clean Up the Relevant Columns
+
+
+
+```{r}
+cleanPubs <- smallPubs |>
+  mutate(Affiliation = case_when(
+    Affiliation == 'University of Indiana - Urbana Champaign' ~ 'University of Indiana', 
+    Affiliation == 'University of Colorado - Boulder' ~ 'University of Colorado',
+    .default = Affiliation)) |>
+  mutate(`Estimated APC paid` = ifelse(is.na(`Estimated APC paid`) == TRUE, 0, `Estimated APC paid`),
+         FWCI = ifelse(is.na(FWCI) == TRUE, mean(FWCI, na.rm = TRUE), FWCI),
+         `Citation percentile by subfield` = ifelse(is.na(`Citation percentile by subfield`) == TRUE, 0.5, `Citation percentile by subfield`),
+         `Best OA source DOAJ` = ifelse(is.na(`Best OA source DOAJ`) == TRUE, 'Unknown', `Best OA source DOAJ`),
+         Field = ifelse(is.na(Field) == TRUE, 'Unknown', Field),
+         Subfield = ifelse(is.na(Subfield) == TRUE, 'Unknown', Subfield),
+         Topic = ifelse(is.na(Topic) == TRUE, 'Unknown', Topic),
+         Source = ifelse(is.na(Source) == TRUE, 'Unknown', Source),
+         `Is Corresponding Publication` = case_when(
+           Affiliation == 'Penn State University' & grepl('https://openalex.org/I130769515', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'Purdue University' & grepl('https://openalex.org/I219193219', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'University of Illinois' & grepl('https://openalex.org/I157725225', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'University of Wisconsin' & grepl('https://openalex.org/I135310074', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'University of Minnesota' & grepl('https://openalex.org/I130238516', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'Florida State University' & grepl('https://openalex.org/I103163165', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'University of Indiana' & grepl('https://openalex.org/I592451', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'North Carolina State University' & grepl('https://openalex.org/I137902535', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'University of Georgia' & grepl('https://openalex.org/I165733156', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'Auburn University' & grepl('https://openalex.org/I82497590', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'Clemson University' & grepl('https://openalex.org/I8078737', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'University of Missouri' & grepl('https://openalex.org/I76835614', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'University of South Carolina' & grepl('https://openalex.org/I155781252', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'Virginia Tech' & grepl('https://openalex.org/I859038795', `Corresponding institution`) == TRUE ~ 1,
+           Affiliation == 'University of Colorado' & grepl('https://openalex.org/I188538660', `Corresponding institution`) == TRUE ~ 1,
+           .default = 0
+         ))
+
+cleanPubs
+```
+
+
+# Create PowerBI Specific Columns
+
+
+```{r}
+powerBIPubs <- cleanPubs |>
+  mutate(isOA = ifelse(`Open Access status` %in% c('hybrid', 'bronze', 'gold', 'diamond'), 1, 0),
+         isInRepository = ifelse(`Has repository fulltext` == 'In a repository', 1, 0),
+         isGreen = ifelse(`Has repository fulltext` == 'In a repository', 1, 0))
+
+powerBIPubs
+```
+
+
+
+
+# Save Cleaned Publications to Database
+
+```{r}
+dbWriteTable(newCon, 'openalex_pubs_peerinstitutions_clean', powerBIPubs, overwrite = TRUE, row.names = FALSE)
+```
+
