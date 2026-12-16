@@ -29,15 +29,6 @@ library(openalexR) #This package is required to access the OpenAlex API. If this
 ```
 
 
-# Input a mailto email
-
-This improves the gathering time from the API. You can input any email here; you will not receive actual emails to it.
-
-```{r}
-options(openalexR.mailto = 'YOUREMAILHERE.edu') 
-```
-
-
 
 # Connect to the UT Publication Database
 
@@ -132,7 +123,7 @@ utKnoxvillePubs <- data.frame()
 
 
 # The "i" range should be all years you wish to gather. The first and last year of the range will also be gathered.
-for(i in 2014:2025){
+for(i in 2026:2026){
   utKnoxvilleYear <- oa_fetch(
     entity = 'works',
     authorships.institutions.ror = 'https://ror.org/020f3ap87',
@@ -146,7 +137,6 @@ for(i in 2014:2025){
 
 
 **NOTE:** After running a query, OpenAlex will gather all of the "pages" of article data (which is how OpenAlex stores publications on its database) before a second round of querying creates a data frame. This process can take several minutes for each year, varying greatly depending on the number of articles being gathered. The code automatically creates a progress bar that will run in the Console to show how much time the code needs to finish each step for each year. 
-
 
 
 # Convert the Sub Dataframes Into Lists
